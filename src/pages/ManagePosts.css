@@ -194,6 +194,15 @@
   color: #ffffff;
 }
 
+.readonly-badge {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background-color: #f1f5f9;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+}
+
 .loading-text, .empty-text {
   text-align: center;
   padding: 40px 20px;

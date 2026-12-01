@@ -1,8 +1,13 @@
 import { useState, useEffect } from 'react';
 import { getPosts, createPost, updatePost, deletePost } from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { extractApiError } from '../utils/validation';
 import './ManagePosts.css';
 
-export default function ManagePosts() {
+export default function ManagePosts({ onPostsChange }) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Admin';
+
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -14,9 +19,15 @@ export default function ManagePosts() {
   const [formData, setFormData] = useState({
     title: '',
     category: 'Học React',
-    author: 'Lê Hoàng Ngọc',
+    author: user?.email || 'Lê Hoàng Ngọc',
     content: ''
   });
+
+  // Kiểm tra quyền Sửa / Xóa cho từng bài viết
+  const canModifyPost = (post) => {
+    if (isAdmin) return true;
+    return post.userId !== null && post.userId === user?.id;
+  };
 
   // Tải danh sách bài viết từ Backend (GET)
   const fetchPosts = async () => {
@@ -25,6 +36,9 @@ export default function ManagePosts() {
       setError('');
       const data = await getPosts();
       setPosts(data);
+      if (onPostsChange) {
+        onPostsChange(data);
+      }
     } catch (err) {
       setError('Không thể kết nối đến Backend API (cổng 5000). Hãy đảm bảo server ASP.NET Core đang chạy.');
       console.error(err);
@@ -41,7 +55,7 @@ export default function ManagePosts() {
     setFormData({
       title: '',
       category: 'Học React',
-      author: 'Lê Hoàng Ngọc',
+      author: user?.email || 'Lê Hoàng Ngọc',
       content: ''
     });
     setIsEditing(false);
@@ -66,33 +80,33 @@ export default function ManagePosts() {
 
     try {
       if (isEditing) {
-        // Gọi PUT
         await updatePost(editId, {
           id: editId,
           ...formData
         });
-        setSuccessMsg(`Cập nhật bài viết #${editId} thành công (PUT)!`);
+        setSuccessMsg(`Cập nhật bài viết #${editId} thành công!`);
       } else {
-        // Gọi POST
         await createPost({
           ...formData,
+          author: user?.email || formData.author,
           date: new Date().toLocaleDateString('vi-VN'),
           readTime: '3 phút đọc',
           coverImage: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&auto=format&fit=crop&q=80'
         });
-        setSuccessMsg('Thêm bài viết mới thành công (POST)!');
+        setSuccessMsg('Đăng bài viết mới thành công!');
       }
 
       resetForm();
       fetchPosts();
     } catch (err) {
-      setError('Có lỗi xảy ra khi gửi dữ liệu lên Backend.');
+      setError(extractApiError(err, 'Có lỗi xảy ra khi gửi dữ liệu lên Backend.'));
       console.error(err);
     }
   };
 
   // Bấm nút sửa để nạp dữ liệu lên form
   const handleEditClick = (post) => {
+    if (!canModifyPost(post)) return;
     setIsEditing(true);
     setEditId(post.id);
     setFormData({
@@ -105,19 +119,20 @@ export default function ManagePosts() {
   };
 
   // Xử lý Xóa (DELETE)
-  const handleDeleteClick = async (id, title) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa bài viết "${title}" không?`)) {
+  const handleDeleteClick = async (post) => {
+    if (!canModifyPost(post)) return;
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa bài viết "${post.title}" không?`)) {
       return;
     }
 
     try {
       setError('');
       setSuccessMsg('');
-      await deletePost(id);
-      setSuccessMsg(`Đã xóa bài viết #${id} thành công (DELETE)!`);
+      await deletePost(post.id);
+      setSuccessMsg(`Đã xóa bài viết #${post.id} thành công!`);
       fetchPosts();
     } catch (err) {
-      setError('Lỗi khi xóa bài viết từ Backend.');
+      setError(extractApiError(err, 'Lỗi khi xóa bài viết từ Backend.'));
       console.error(err);
     }
   };
@@ -125,10 +140,12 @@ export default function ManagePosts() {
   return (
     <div className="manage-page container">
       <div className="manage-header">
-        <span className="badge">Bài tập thực hành 2</span>
-        <h1 className="manage-title">Quản lý bài viết (CRUD API)</h1>
+        <span className="badge">{isAdmin ? 'Admin - Toàn quyền' : 'Thành viên'}</span>
+        <h1 className="manage-title">Quản lý bài viết</h1>
         <p className="manage-subtitle">
-          Thực hiện các phương thức GET, POST, PUT, DELETE kết nối giữa React và ASP.NET Core
+          {isAdmin
+            ? 'Bạn đang đăng nhập với quyền Admin, có thể thêm, sửa và xóa tất cả bài viết.'
+            : 'Bạn có thể đăng bài viết mới và chỉnh sửa hoặc xóa các bài viết do chính mình đăng.'}
         </p>
       </div>
 
@@ -209,37 +226,46 @@ export default function ManagePosts() {
                   <th style={{ width: '60px' }}>ID</th>
                   <th>Tiêu đề bài viết</th>
                   <th style={{ width: '130px' }}>Chuyên mục</th>
-                  <th style={{ width: '120px' }}>Tác giả</th>
+                  <th style={{ width: '170px' }}>Tác giả</th>
                   <th style={{ width: '110px' }}>Ngày đăng</th>
                   <th style={{ width: '150px', textAlign: 'center' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {posts.map(p => (
-                  <tr key={p.id}>
-                    <td>#{p.id}</td>
-                    <td className="post-title-cell"><strong>{p.title}</strong></td>
-                    <td><span className="badge badge-sm">{p.category}</span></td>
-                    <td>{p.author}</td>
-                    <td>{p.date}</td>
-                    <td className="actions-cell">
-                      <button 
-                        className="btn-action btn-edit" 
-                        onClick={() => handleEditClick(p)}
-                        title="Sửa bài viết (PUT)"
-                      >
-                        Sửa
-                      </button>
-                      <button 
-                        className="btn-action btn-delete" 
-                        onClick={() => handleDeleteClick(p.id, p.title)}
-                        title="Xóa bài viết (DELETE)"
-                      >
-                        Xóa
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {posts.map(p => {
+                  const editable = canModifyPost(p);
+                  return (
+                    <tr key={p.id}>
+                      <td>#{p.id}</td>
+                      <td className="post-title-cell"><strong>{p.title}</strong></td>
+                      <td><span className="badge badge-sm">{p.category}</span></td>
+                      <td>{p.author}</td>
+                      <td>{p.date}</td>
+                      <td className="actions-cell">
+                        {editable ? (
+                          <>
+                            <button 
+                              className="btn-action btn-edit" 
+                              onClick={() => handleEditClick(p)}
+                              title="Sửa bài viết"
+                            >
+                              Sửa
+                            </button>
+                            <button 
+                              className="btn-action btn-delete" 
+                              onClick={() => handleDeleteClick(p)}
+                              title="Xóa bài viết"
+                            >
+                              Xóa
+                            </button>
+                          </>
+                        ) : (
+                          <span className="readonly-badge">Chỉ đọc</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

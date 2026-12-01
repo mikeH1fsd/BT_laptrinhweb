@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import './Navbar.css';
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
 
   const toggleMenu = () => {
     setIsOpen(!isOpen);
@@ -11,6 +14,12 @@ export default function Navbar() {
 
   const closeMenu = () => {
     setIsOpen(false);
+  };
+
+  const handleLogout = () => {
+    logout();
+    closeMenu();
+    navigate('/login');
   };
 
   return (
@@ -81,6 +90,28 @@ export default function Navbar() {
               </NavLink>
             </li>
           </ul>
+
+          <div className="navbar-auth">
+            {isAuthenticated ? (
+              <>
+                <span className="navbar-user-email" title={user.email}>
+                  {user.role === 'Admin' ? `${user.email} (Admin)` : user.email}
+                </span>
+                <button type="button" className="btn btn-outline btn-sm" onClick={handleLogout}>
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <>
+                <Link to="/login" className="btn btn-outline btn-sm" onClick={closeMenu}>
+                  Đăng nhập
+                </Link>
+                <Link to="/register" className="btn btn-primary btn-sm" onClick={closeMenu}>
+                  Đăng ký
+                </Link>
+              </>
+            )}
+          </div>
         </nav>
       </div>
     </header>

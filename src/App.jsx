@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -8,6 +10,8 @@ import Posts from './pages/Posts';
 import PostDetail from './pages/PostDetail';
 import ManagePosts from './pages/ManagePosts';
 import Contact from './pages/Contact';
+import Login from './pages/Login';
+import Register from './pages/Register';
 import NotFound from './pages/NotFound';
 import { getPosts } from './services/api';
 import { initialPosts } from './data/mockPosts';
@@ -41,36 +45,49 @@ export default function App() {
   }, []);
 
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <div className="app-layout">
-        <Navbar />
-        <main className="app-main">
-          <Routes>
-            {/* 1. Trang chủ */}
-            <Route path="/" element={<Home posts={posts} />} />
+    <AuthProvider>
+      <BrowserRouter>
+        <ScrollToTop />
+        <div className="app-layout">
+          <Navbar />
+          <main className="app-main">
+            <Routes>
+              {/* 1. Trang chủ */}
+              <Route path="/" element={<Home posts={posts} />} />
 
-            {/* 2. Trang giới thiệu (Ví dụ: http://localhost:3000/about-us) */}
-            <Route path="/about-us" element={<About />} />
+              {/* 2. Trang giới thiệu (Ví dụ: http://localhost:3000/about-us) */}
+              <Route path="/about-us" element={<About />} />
 
-            {/* 3. Danh sách tất cả bài viết */}
-            <Route path="/posts" element={<Posts posts={posts} />} />
+              {/* 3. Danh sách tất cả bài viết */}
+              <Route path="/posts" element={<Posts posts={posts} />} />
 
-            {/* 4. Chi tiết một bài viết theo ID động (URL params) */}
-            <Route path="/posts/:id" element={<PostDetail posts={posts} />} />
+              {/* 4. Chi tiết một bài viết theo ID động (URL params) */}
+              <Route path="/posts/:id" element={<PostDetail posts={posts} />} />
 
-            {/* 5. Quản lý bài viết CRUD (Thực hành 2: GET, POST, PUT, DELETE) */}
-            <Route path="/manage" element={<ManagePosts />} />
+              {/* 5. Quản lý bài viết CRUD (yêu cầu đăng nhập) */}
+              <Route
+                path="/manage"
+                element={
+                  <ProtectedRoute>
+                    <ManagePosts onPostsChange={setPosts} />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* 6. Trang liên hệ */}
-            <Route path="/contact" element={<Contact />} />
+              {/* 6. Đăng nhập & Đăng ký */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
 
-            {/* 7. Xử lý đường dẫn không hợp lệ (404) */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
-    </BrowserRouter>
+              {/* 7. Trang liên hệ */}
+              <Route path="/contact" element={<Contact />} />
+
+              {/* 8. Xử lý đường dẫn không hợp lệ (404) */}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </main>
+          <Footer />
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

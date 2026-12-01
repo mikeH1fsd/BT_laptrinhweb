@@ -82,6 +82,25 @@
   font-size: 0.88rem;
 }
 
+.navbar-auth {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.navbar-user-email {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--secondary);
+  background-color: var(--primary-light);
+  padding: 6px 12px;
+  border-radius: 999px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .navbar-toggle {
   display: none;
   flex-direction: column;
@@ -148,11 +167,18 @@
     font-weight: 700;
   }
 
-  .navbar-action {
+  .navbar-auth {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .navbar-action .btn {
+  .navbar-user-email {
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .navbar-auth .btn {
     width: 100%;
   }
 }
