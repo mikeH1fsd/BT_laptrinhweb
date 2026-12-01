@@ -25,5 +25,7 @@ namespace BlogApi.Models
         public string CoverImage { get; set; } = "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&auto=format&fit=crop&q=80";
 
         public bool Featured { get; set; } = false;
+
+        public int? UserId { get; set; }
     }
 }

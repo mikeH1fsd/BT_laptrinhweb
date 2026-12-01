@@ -10,10 +10,15 @@ namespace BlogApi.Data
         }
 
         public DbSet<Post> Posts => Set<Post>();
+        public DbSet<User> Users => Set<User>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
 
             // Dữ liệu mẫu ban đầu cho Blog
             modelBuilder.Entity<Post>().HasData(

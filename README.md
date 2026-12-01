@@ -25,6 +25,10 @@ dotnet run
 - `PUT /api/posts/{id}`: Cập nhật bài viết
 - `DELETE /api/posts/{id}`: Xóa bài viết
 
+### Endpoint xác thực:
+- `POST /api/auth/register`: Đăng ký tài khoản mới
+- `POST /api/auth/login`: Đăng nhập tài khoản
+
 ---
 
 ## 2. Hướng dẫn chạy Front-end (ReactJS)

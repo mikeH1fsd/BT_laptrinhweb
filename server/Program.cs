@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using BlogApi.Data;
+using BlogApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,11 +26,25 @@ builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// 3. Tự động chạy Migration và tạo Database khi khởi động
+// 3. Tự động chạy Migration, tạo Database và tài khoản Admin mẫu khi khởi động
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BlogDbContext>();
     db.Database.Migrate();
+
+    if (!db.Users.Any(u => u.Role == "Admin"))
+    {
+        var hasher = new PasswordHasher<User>();
+        var admin = new User
+        {
+            Email = "admin@devblog.com",
+            Role = "Admin",
+            CreatedAt = DateTime.UtcNow
+        };
+        admin.PasswordHash = hasher.HashPassword(admin, "admin123");
+        db.Users.Add(admin);
+        db.SaveChanges();
+    }
 }
 
 // 4. Bật Swagger UI để kiểm tra các endpoint GET, POST, PUT, DELETE

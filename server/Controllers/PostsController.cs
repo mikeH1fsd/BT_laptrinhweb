@@ -16,6 +16,31 @@ namespace BlogApi.Controllers
             _context = context;
         }
 
+        private async Task<User?> GetCurrentUserAsync()
+        {
+            if (!Request.Headers.TryGetValue("X-User-Id", out var headerVal))
+            {
+                return null;
+            }
+
+            if (!int.TryParse(headerVal.FirstOrDefault(), out var userId))
+            {
+                return null;
+            }
+
+            return await _context.Users.FindAsync(userId);
+        }
+
+        private static bool CanModifyPost(User user, Post post)
+        {
+            if (string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            return post.UserId.HasValue && post.UserId.Value == user.Id;
+        }
+
         // GET: api/posts
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Post>>> GetPosts()
@@ -44,10 +69,19 @@ namespace BlogApi.Controllers
         [HttpPost]
         public async Task<ActionResult<Post>> CreatePost([FromBody] Post post)
         {
+            var currentUser = await GetCurrentUserAsync();
+            if (currentUser == null)
+            {
+                return Unauthorized(new { message = "Vui lòng đăng nhập để đăng bài viết!" });
+            }
+
             if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
             }
+
+            post.Id = 0;
+            post.UserId = currentUser.Id;
 
             if (string.IsNullOrWhiteSpace(post.Date))
             {
@@ -56,7 +90,7 @@ namespace BlogApi.Controllers
 
             if (string.IsNullOrWhiteSpace(post.Author))
             {
-                post.Author = "Lê Hoàng Ngọc";
+                post.Author = currentUser.Email;
             }
 
             if (string.IsNullOrWhiteSpace(post.Excerpt) && !string.IsNullOrWhiteSpace(post.Content))
@@ -76,6 +110,12 @@ namespace BlogApi.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdatePost(int id, [FromBody] Post updatedPost)
         {
+            var currentUser = await GetCurrentUserAsync();
+            if (currentUser == null)
+            {
+                return Unauthorized(new { message = "Vui lòng đăng nhập để chỉnh sửa bài viết!" });
+            }
+
             if (id != updatedPost.Id)
             {
                 return BadRequest(new { message = "Mã bài viết không trùng khớp" });
@@ -87,14 +127,38 @@ namespace BlogApi.Controllers
                 return NotFound(new { message = $"Không tìm thấy bài viết với mã {id}" });
             }
 
+            if (!CanModifyPost(currentUser, post))
+            {
+                return StatusCode(403, new { message = "Bạn không có quyền sửa bài viết của người khác!" });
+            }
+
             post.Title = updatedPost.Title;
             post.Content = updatedPost.Content;
-            post.Excerpt = updatedPost.Excerpt;
             post.Category = updatedPost.Category;
-            post.Author = updatedPost.Author;
-            post.CoverImage = updatedPost.CoverImage;
-            post.ReadTime = updatedPost.ReadTime;
-            post.Featured = updatedPost.Featured;
+
+            if (!string.IsNullOrWhiteSpace(updatedPost.Excerpt))
+            {
+                post.Excerpt = updatedPost.Excerpt;
+            }
+            else if (!string.IsNullOrWhiteSpace(updatedPost.Content))
+            {
+                post.Excerpt = updatedPost.Content.Length > 120
+                    ? updatedPost.Content.Substring(0, 120) + "..."
+                    : updatedPost.Content;
+            }
+
+            if (!string.IsNullOrWhiteSpace(updatedPost.Author))
+            {
+                post.Author = updatedPost.Author;
+            }
+            if (!string.IsNullOrWhiteSpace(updatedPost.CoverImage))
+            {
+                post.CoverImage = updatedPost.CoverImage;
+            }
+            if (!string.IsNullOrWhiteSpace(updatedPost.ReadTime))
+            {
+                post.ReadTime = updatedPost.ReadTime;
+            }
 
             try
             {
@@ -116,10 +180,21 @@ namespace BlogApi.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeletePost(int id)
         {
+            var currentUser = await GetCurrentUserAsync();
+            if (currentUser == null)
+            {
+                return Unauthorized(new { message = "Vui lòng đăng nhập để xóa bài viết!" });
+            }
+
             var post = await _context.Posts.FindAsync(id);
             if (post == null)
             {
                 return NotFound(new { message = $"Không tìm thấy bài viết với mã {id}" });
+            }
+
+            if (!CanModifyPost(currentUser, post))
+            {
+                return StatusCode(403, new { message = "Bạn không có quyền xóa bài viết của người khác!" });
             }
 
             _context.Posts.Remove(post);
